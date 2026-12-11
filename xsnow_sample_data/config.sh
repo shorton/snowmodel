@@ -79,6 +79,20 @@ load_run_modules() {
     module load $BUILD_MODULES ${GDAL_MODULE:-}
     export LD_LIBRARY_PATH="$SNOWPACK_PREFIX/lib:$SNOWPACK_PREFIX/lib64:${LD_LIBRARY_PATH:-}"
 }
+# ---- xsnow (explore/: native stores and sample subsets) ----
+# Separate venv: xsnow needs Python >= 3.12, xarray >= 2026.7 and zarr 3, which must not
+# leak into the archive2smet venv. Pinned to the commit the laptop env and nivix use.
+XS_VENV_DIR=${XS_VENV_DIR:-$HOME/python/xsnow}
+XS_PY_MODULES=${XS_PY_MODULES:-"StdEnv/2023 python/3.12"}
+XSNOW_URL=${XSNOW_URL:-https://gitlab.com/avacollabra/postprocessing/xsnow}
+XSNOW_REV=${XSNOW_REV:-568530be367c4da52ff61748170c5f8c29f7ffe6}
+SAMPLE_OUT=${SAMPLE_OUT:-$WORK/samples}       # public sample subsets (.nc + .zarr)
+load_xs() {
+    module purge
+    module load $XS_PY_MODULES
+    source "$XS_VENV_DIR/bin/activate"
+}
+
 load_py() {
     module purge
     module load $PY_MODULES

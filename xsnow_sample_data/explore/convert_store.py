@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""
+Convert a fixed SNOWPACK ZarrIO view (make_view.py) into a native xsnow store, then check it.
+
+The native store has SI units, the xsnow layout (location, time, slope, realization, layer),
+the layer axis cut to the deepest profile, and the empty slot 0 dropped. Every later step
+(subsets, nivix, the internal tests) reads this store, not the raw archive.
+
+Checks after the write (exit 1 if one fails):
+  - locations: exactly the station ids of the run's csv (no extra flat slots from a missing
+    checkpoint, nothing missing);
+  - times: the expected count (ZARR_TOTAL_TIMES - 1);
+  - core variables in xsnow units, and none all-NaN on a mid-winter day;
+  - every other variable that is all-NaN on that day is listed (some are by design,
+    e.g. measured HS/TSS, which these runs do not have).
+
+    python convert_store.py VIEW.zarr DST.zarr --csv stations/glacier_cells.csv \\
+        --times 1091 --workers 8
+"""
+import argparse
+import logging
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+CORE = {  # variable: xsnow units
+    "HS": "m", "density": "kg m-3", "grain_type": None, "grain_size": "m",
+    "temperature": "degC", "height": "m", "shear_strength": "Pa",
+}
+
+
+def check(dst, ids, n_times, day):
+    import xsnow
+    ds = xsnow.read(str(dst), lazy=True)
+    d = ds.data
+    bad = []
+    print(f"native store: {dict(d.sizes)}, {len(d.data_vars)} variables")
+    names = [str(x) for x in d.location.values]
+    extra, missing = sorted(set(names) - set(ids)), sorted(set(ids) - set(names))
+    if extra or missing:
+        bad.append(f"locations: extra {extra}, missing {missing}")
+    if d.sizes["time"] != n_times:
+        bad.append(f"times: {d.sizes['time']}, expected {n_times}")
+    print(f"time {pd.Timestamp(d.time.values[0])} .. {pd.Timestamp(d.time.values[-1])}")
+
+    snap = d.sel(time=np.datetime64(day)).load()
+    empty = [v for v in snap.data_vars                     # float variables only; integer
+             if snap[v].dtype.kind in "fc"                 # ones use -999 for missing
+             and not np.isfinite(snap[v].values).any()]
+    for v, units in CORE.items():
+        if v not in d:
+            bad.append(f"{v}: missing")
+            continue
+        if units and d[v].attrs.get("units") != units:
+            bad.append(f"{v}: units {d[v].attrs.get('units')!r}, expected {units!r}")
+        if v in empty:
+            bad.append(f"{v}: all NaN on {day}")
+    hs = snap["HS"].values
+    print(f"HS on {day}: {np.isfinite(hs).sum()} finite, median {np.nanmedian(hs):.2f} m, "
+          f"max {np.nanmax(hs):.2f} m")
+    others = [v for v in empty if v not in CORE]
+    if others:
+        print(f"all NaN on {day} (check these are expected): {', '.join(others)}")
+    return bad
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("view")
+    p.add_argument("dst")
+    p.add_argument("--csv", required=True, help="the run's station csv (station_id column)")
+    p.add_argument("--times", type=int, required=True, help="expected time steps (ZARR_TOTAL_TIMES - 1)")
+    p.add_argument("--chunks", default="balanced",
+                   help="xsnow chunk preset: balanced (20 locations x 120 steps; maps and "
+                        "series both fine), profile (1 location, whole season) or map")
+    p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--block-locations", type=int, default=20)
+    p.add_argument("--check-day", default="2026-02-01T00:00", help="day for the NaN check")
+    p.add_argument("--check-only", action="store_true", help="only check an existing DST")
+    a = p.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    import xsnow
+    dst = Path(a.dst)
+    ids = pd.read_csv(a.csv)["station_id"].astype(str).tolist()
+    if not a.check_only:
+        if dst.exists():
+            raise SystemExit(f"{dst} exists; remove it to convert again, or use --check-only")
+        t0 = time.time()
+        xsnow.convert_snowpack_zarr(a.view, dst, chunks=a.chunks, workers=a.workers,
+                                    block_locations=a.block_locations, slope_layout="auto")
+        print(f"converted in {(time.time() - t0) / 60:.1f} min -> {dst}")
+
+    bad = check(dst, ids, a.times, a.check_day)
+    for b in bad:
+        print(f"CHECK FAILED: {b}")
+    if bad:
+        raise SystemExit(1)
+    print("all checks passed")
+
+
+if __name__ == "__main__":
+    main()
