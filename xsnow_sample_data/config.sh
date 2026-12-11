@@ -19,6 +19,10 @@ ZARR_TOTAL_TIMES=${ZARR_TOTAL_TIMES:-1092}     # 2025-09-01T00 .. 2026-05-31T18 
 # Must divide ZARR_TOTAL_TIMES: the plugin writes a short last (edge) chunk, which GDAL then
 # rejects on rewrite ("has not expected size after filters"). Default 24 failed (1092 = 45x24 + 12).
 ZARR_CHUNK_TIMES=${ZARR_CHUNK_TIMES:-28}       # 7 days; 1092 = 39 x 28
+# Layer axis: 400 was too few (GLACIER_001 reached 408 and the run stopped). Chunk set explicitly
+# so it divides MAX_LAYERS. Empty layers are NaN fill and compress to almost nothing on disk.
+ZARR_MAX_LAYERS=${ZARR_MAX_LAYERS:-1000}
+ZARR_CHUNK_LAYERS=${ZARR_CHUNK_LAYERS:-100}
 
 # ---- Inputs on Fir ----
 NWP_ROOT=${NWP_ROOT:-/project/6005576/data/nwp}

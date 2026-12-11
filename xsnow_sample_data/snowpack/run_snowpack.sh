@@ -37,7 +37,7 @@ NLOC=$(wc -l < "$RUN/station_index.txt")
 
 # Every Zarr dimension must divide evenly into chunks (the plugin writes short edge chunks
 # that GDAL cannot read back).
-for d in "times $ZARR_TOTAL_TIMES $ZARR_CHUNK_TIMES" "locations $NLOC 5"; do
+for d in "times $ZARR_TOTAL_TIMES $ZARR_CHUNK_TIMES" "locations $NLOC 5" "layers $ZARR_MAX_LAYERS $ZARR_CHUNK_LAYERS"; do
     set -- $d
     [ $(($2 % $3)) -eq 0 ] || { echo "ERROR: $1: $2 is not a multiple of the chunk size $3" >&2; exit 1; }
 done
@@ -77,7 +77,8 @@ SNOW = ZARR
 ZARR_PATH = $STORE
 ZARR_COMPRESSION = zstd
 ZARR_CLEVEL = 3
-ZARR_MAX_LAYERS = 400
+ZARR_MAX_LAYERS = $ZARR_MAX_LAYERS
+ZARR_CHUNK_LAYERS = $ZARR_CHUNK_LAYERS
 ZARR_TOTAL_LOCATIONS = $NLOC
 ZARR_TOTAL_TIMES = $ZARR_TOTAL_TIMES
 ZARR_TIME_ORIGIN = $SEASON_START
