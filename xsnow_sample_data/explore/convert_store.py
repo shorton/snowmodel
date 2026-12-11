@@ -25,6 +25,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+# The Alliance netCDF4 wheel is built with MPI and imports mpi4py, which starts MPI on import.
+# In a Slurm job OpenMPI then aborts ("OMPI was not built with SLURM's PMI support"). We never
+# use MPI, so keep it from starting. Must run before xsnow/netCDF4 are imported; module level,
+# so spawned worker processes run it too. No mpi4py (laptop): nothing to do.
+try:
+    import mpi4py
+    mpi4py.rc.initialize = False
+    mpi4py.rc.finalize = False
+except ImportError:
+    pass
+
 CORE = {  # variable: xsnow units
     "HS": "m", "density": "kg m-3", "grain_type": None, "grain_size": "m",
     "temperature": "degC", "height": "m", "shear_strength": "Pa",

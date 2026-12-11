@@ -24,6 +24,7 @@ if [ -n "$FAILED" ] && [ "${ALLOW_FAILED:-0}" != 1 ]; then
 fi
 
 load_xs
+export MPI4PY_RC_INITIALIZE=0   # see convert_store.py: no MPI in these jobs
 cd "$SAMPLE_DIR/explore" || exit 1
 echo "== view $(date -u +%FT%TZ)"
 rm -rf "$VIEW" "$VIEW.stations.txt"      # only links and small copies

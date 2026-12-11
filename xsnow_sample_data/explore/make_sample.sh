@@ -19,6 +19,7 @@ esac
 SRC=$RUN_DIR/$SET/ca2526_${SET}_xsnow.zarr
 [ -d "$SRC" ] || { echo "ERROR: no $SRC; run ./submit.sh xsnow-convert $SET first" >&2; exit 1; }
 load_xs
+export MPI4PY_RC_INITIALIZE=0   # see convert_store.py: no MPI in these jobs
 mkdir -p "$SAMPLE_OUT"
 cmd=(python "$SAMPLE_DIR/explore/export_subset.py" "$SRC" "${ARGS[@]}" --name "$SAMPLE"
      --out-dir "$SAMPLE_OUT" ${OVERWRITE:+--overwrite})
