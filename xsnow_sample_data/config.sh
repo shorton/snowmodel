@@ -23,6 +23,11 @@ ZARR_CHUNK_TIMES=${ZARR_CHUNK_TIMES:-28}       # 7 days; 1092 = 39 x 28
 # so it divides MAX_LAYERS. Empty layers are NaN fill and compress to almost nothing on disk.
 ZARR_MAX_LAYERS=${ZARR_MAX_LAYERS:-1000}
 ZARR_CHUNK_LAYERS=${ZARR_CHUNK_LAYERS:-100}
+# One flush per station, at the end of its run. With the default 256 MB the full-season init cell
+# flushed mid-run, and the final flush then failed to re-read chunks it had already written
+# ("Decompressed tile ... has not expected size after filters", although the tiles decompress to
+# the right size with zstd). A full glacier season buffers a few hundred MB per station; 32 at once fit in 96G.
+ZARR_FLUSH_MB=${ZARR_FLUSH_MB:-4096}
 
 # ---- Inputs on Fir ----
 NWP_ROOT=${NWP_ROOT:-/project/6005576/data/nwp}
