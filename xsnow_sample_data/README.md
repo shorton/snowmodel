@@ -22,6 +22,10 @@ bash setup/install_snowpack.sh    # MeteoIO + SNOWPACK zarr branch -> ~/software
 ./submit.sh snowpack-sites
 ./submit.sh snowpack-glacier
 ./submit.sh status
+# xsnow store and public samples (explore/README.md)
+bash setup/setup_xsnow.sh         # once: separate xsnow venv ~/python/xsnow
+./submit.sh xsnow-convert glacier # raw -> fixed view -> runs/glacier/ca2526_glacier_xsnow.zarr (SI), checked
+./submit.sh sample canada_gridded # -> $WORK/samples/canada_gridded.{nc,zarr}
 ```
 
 To run one set on its own (e.g. glacier while a site is still pending), set `SETS` for the SMET and sno steps:
@@ -48,6 +52,6 @@ Fir modules: `StdEnv/2023 gcc cmake gdal` (≥ 3.7 with the Zarr driver, checked
 
 ## Units
 
-ZarrIO writes SNOWPACK's storage units (cm, %, mm, kPa; see each array's `units` attribute). xsnow's `open_snowpack_zarr` / `convert_snowpack_zarr` return xsnow registry units and raise if a unit has no conversion, so conversion to SI happens on read. Keep the raw store as the archive; publish the converted native xsnow store.
+ZarrIO writes SNOWPACK's storage units (cm, %, mm, kPa; see each array's `units` attribute). xsnow's `open_snowpack_zarr` / `convert_snowpack_zarr` return xsnow registry units and raise if a unit has no conversion, so conversion to SI happens on read. Keep the raw store as the archive; publish the converted native xsnow store (`./submit.sh xsnow-convert SET`). The raw store needs two fixes first (lost `_ARRAY_DIMENSIONS`, `MS_Rain`/`MS_Snow` as per-step sums); `explore/make_view.py` applies them to a linked view, never to the raw store.
 
 To re-run a store, delete it first: the layout and time axis are fixed when the store is created.
