@@ -19,14 +19,18 @@ ZARR_TOTAL_TIMES=${ZARR_TOTAL_TIMES:-1092}     # 2025-09-01T00 .. 2026-05-31T18 
 # Must divide ZARR_TOTAL_TIMES: the plugin writes a short last (edge) chunk, which GDAL then
 # rejects on rewrite ("has not expected size after filters"). Default 24 failed (1092 = 45x24 + 12).
 ZARR_CHUNK_TIMES=${ZARR_CHUNK_TIMES:-28}       # 7 days; 1092 = 39 x 28
-# Layer axis: 400 was too few (GLACIER_001 reached 408 and the run stopped). Chunk set explicitly
-# so it divides MAX_LAYERS. Empty layers are NaN fill and compress to almost nothing on disk.
-ZARR_MAX_LAYERS=${ZARR_MAX_LAYERS:-1000}
-ZARR_CHUNK_LAYERS=${ZARR_CHUNK_LAYERS:-100}
-# One flush per station, at the end of its run. With the default 256 MB the full-season init cell
-# flushed mid-run, and the final flush then failed to re-read chunks it had already written
-# ("Decompressed tile ... has not expected size after filters", although the tiles decompress to
-# the right size with zstd). A full glacier season buffers a few hundred MB per station; 32 at once fit in 96G.
+# Layer axis: same as ops (opera/zarr/models/zarr_master.ini), where the measured domain-wide
+# maximum is 2465 layers. 400 stopped GLACIER_001 at 408. Empty layers are NaN fill and compress
+# to almost nothing. ZARR_CHUNK_LAYERS is deliberately NOT set: the plugin default is the whole
+# layer axis, and ops removed its explicit value for the same reason we hit (see below).
+ZARR_MAX_LAYERS=${ZARR_MAX_LAYERS:-3500}
+# Workaround for a GDAL 3.9.1 / plugin failure (ops lists "read-modify-write flush" as an open
+# plugin gate): GDAL cannot re-load a chunk it wrote earlier in the same process ("Decompressed
+# tile ... has not expected size after filters", although the tile on disk decompresses fine).
+# So every chunk must be written exactly once:
+#  - whole layer axis in one chunk (a 100-layer chunk alternated chunks every step past 100 layers);
+#  - one flush per station, at the end of its run (the default 256 MB flushed mid-season).
+# A full glacier season buffers a few hundred MB per station; 32 at once fit in 96G.
 ZARR_FLUSH_MB=${ZARR_FLUSH_MB:-4096}
 
 # ---- Inputs on Fir ----

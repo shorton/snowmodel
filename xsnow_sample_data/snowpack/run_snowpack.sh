@@ -37,7 +37,7 @@ NLOC=$(wc -l < "$RUN/station_index.txt")
 
 # Every Zarr dimension must divide evenly into chunks (the plugin writes short edge chunks
 # that GDAL cannot read back).
-for d in "times $ZARR_TOTAL_TIMES $ZARR_CHUNK_TIMES" "locations $NLOC 5" "layers $ZARR_MAX_LAYERS $ZARR_CHUNK_LAYERS"; do
+for d in "times $ZARR_TOTAL_TIMES $ZARR_CHUNK_TIMES" "locations $NLOC 5"; do
     set -- $d
     [ $(($2 % $3)) -eq 0 ] || { echo "ERROR: $1: $2 is not a multiple of the chunk size $3" >&2; exit 1; }
 done
@@ -59,6 +59,17 @@ write_ini() {   # $1 = ini path, $2 = extra [Output] lines
 [GENERAL]
 IMPORT_BEFORE = $SAMPLE_DIR/snowpack/master_ops2526.ini
 
+[SNOWPACK]
+# Same as the ops Zarr chain (opera/zarr/models/zarr_master.ini). Explicit; the default is
+# already FALSE and the HRDPS SMET has no TSS.
+MEAS_TSS = FALSE
+
+[SNOWPACKADVANCED]
+# Parity with the 2025-26 ops season. feature/zarr-plugin carries SNOWPACK master's stability
+# fix (b05aa537, ON by default); the 2025-26 ops binary predates it. Ops sets TRUE for the same
+# reason. Flip to FALSE only as a deliberate modelling decision (Simon).
+LEGACY_STABILITY_BUG = TRUE
+
 [INPUT]
 METEOPATH = $SMET_DIR/$SET
 SNOWPATH = $SNO_DIR/$SET
@@ -78,7 +89,6 @@ ZARR_PATH = $STORE
 ZARR_COMPRESSION = zstd
 ZARR_CLEVEL = 3
 ZARR_MAX_LAYERS = $ZARR_MAX_LAYERS
-ZARR_CHUNK_LAYERS = $ZARR_CHUNK_LAYERS
 ZARR_FLUSH_MB = $ZARR_FLUSH_MB
 ZARR_TOTAL_LOCATIONS = $NLOC
 ZARR_TOTAL_TIMES = $ZARR_TOTAL_TIMES
@@ -109,8 +119,6 @@ run_one() {   # $1 = station, $2 = ini
 }
 export -f run_one
 # Parallelism is one SNOWPACK process per CPU (xargs below): no threads inside a process.
-# With all 32 job CPUs visible, the full-season Zarr flush failed re-reading tiles it had just
-# written ("has not expected size after filters") while the tiles on disk were fine.
 export OMP_NUM_THREADS=1 GDAL_NUM_THREADS=1
 export SNOWPACK_BIN RUN END LD_LIBRARY_PATH
 
