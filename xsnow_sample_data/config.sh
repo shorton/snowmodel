@@ -48,7 +48,7 @@ LOG_DIR=$WORK/logs
 # sites:   csv has `elev` -> TA/RH lapse-corrected from the HRDPS cell to the station elevation.
 # glacier: no `elev`      -> uncorrected HRDPS field at the HRDPS DEM elevation.
 # <set>  -> csv in stations/. Order of rows = order of slots in the Zarr store; keep it stable.
-SETS="sites glacier"
+SETS=${SETS:-"sites glacier"}      # e.g. SETS=glacier ./submit.sh smet  to run one set alone
 set_csv() { case "$1" in sites) echo "$SAMPLE_DIR/stations/sites.csv";; glacier) echo "$SAMPLE_DIR/stations/glacier_cells.csv";; *) echo "unknown set $1" >&2; return 1;; esac; }
 
 # Slurm account: first def-* group (same rule as archive2smet/submit.sh)

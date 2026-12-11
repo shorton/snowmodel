@@ -24,6 +24,15 @@ bash setup/install_snowpack.sh    # MeteoIO + SNOWPACK zarr branch -> ~/software
 ./submit.sh status
 ```
 
+To run one set on its own (e.g. glacier while a site is still pending), set `SETS` for the SMET and sno steps:
+
+```bash
+SETS=glacier ./submit.sh smet
+SETS=glacier ./submit.sh sno
+./submit.sh snowpack-glacier-test   # 2 cells to Oct 15, own store
+./submit.sh snowpack-glacier
+```
+
 All settings are in `config.sh`. Each `$WORK/runs/<set>/` holds the store, logs and provenance: `VERSIONS.txt`, ini files, the station csv, `points.csv`, `smet_qc.csv` and `station_index.txt`.
 
 ## Software

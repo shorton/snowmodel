@@ -5,9 +5,12 @@
 #   ./submit.sh smet               # full season SMET for all sets           (Slurm)
 #   ./submit.sh sno                # initial .sno files (login node, seconds)
 #   ./submit.sh snowpack-test      # 2 sites, Sep 1 - Oct 15, own store       (Slurm)
+#   ./submit.sh snowpack-glacier-test  # 2 glacier cells, Sep 1 - Oct 15, own store (Slurm)
 #   ./submit.sh snowpack-sites     # 9 sites x 5 slopes -> ca2526_sites.zarr  (Slurm)
 #   ./submit.sh snowpack-glacier   # 158 cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
 #   ./submit.sh status             # queue + run summaries
+#
+# smet and sno run every set in $SETS (default "sites glacier"); e.g. SETS=glacier ./submit.sh smet
 set -euo pipefail
 SAMPLE_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SAMPLE_DIR/config.sh"
@@ -35,6 +38,9 @@ case "${1:-}" in
     snowpack-test)
         sb snowpack_test 1:00:00 8G 2 "$SAMPLE_DIR/snowpack/run_snowpack.sh" \
            "SET=sites,TAG=sites_test,ONLY=2,NPAR=1,END=2025-10-15T00:00:00" ;;
+    snowpack-glacier-test)
+        sb snowpack_glacier_test 1:00:00 8G 2 "$SAMPLE_DIR/snowpack/run_snowpack.sh" \
+           "SET=glacier,TAG=glacier_test,ONLY=2,NPAR=1,END=2025-10-15T00:00:00" ;;
     snowpack-sites)
         sb snowpack_sites 6:00:00 16G 8 "$SAMPLE_DIR/snowpack/run_snowpack.sh" "SET=sites" ;;
     snowpack-glacier)
@@ -46,5 +52,5 @@ case "${1:-}" in
         done
         ls -t "$LOG_DIR" 2>/dev/null | head ;;
     *)
-        sed -n '2,11p' "$0"; exit 1 ;;
+        sed -n '2,14p' "$0"; exit 1 ;;
 esac
