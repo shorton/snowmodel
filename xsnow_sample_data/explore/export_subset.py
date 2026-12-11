@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""
+Cut a sample subset from an xsnow-readable store and save it as xsnow NetCDF and Zarr.
+
+Selects the days [start, end] at the given UTC hours (default: 00 UTC once a day), every
+location and slope unless --locations is given, drops --exclude cells entirely, trims the
+layer axis to the deepest profile in the subset, and writes <out-dir>/<name>.nc and
+<out-dir>/<name>.zarr. Selection and source are recorded in the global attributes.
+
+The source is normally the native store from convert_store.py (SI units already). A raw
+SNOWPACK store also works if xsnow can read it (fix_store.py on a laptop copy).
+
+Safety: before anything is written, the subset is checked for all-NaN core variables (an
+earlier lazy export on the laptop wrote a file of NaN only); after the write, both files are
+read back and compared with the subset on HS and density.
+
+    python export_subset.py STORE.zarr --start 2026-01-10 --end 2026-01-16 \\
+        --exclude GLACIER_081,GLACIER_150 --name canada_gridded --out-dir samples
+"""
+import argparse
+import json
+import shutil
+import time
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+CORE = ("HS", "density", "temperature", "grain_size", "height")
+
+
+def fingerprint(d):
+    """Finite count and sum of the variables used to compare the written files."""
+    out = {}
+    for v in ("HS", "density"):
+        if v in d:
+            x = np.asarray(d[v].values, dtype=float)
+            out[v] = (int(np.isfinite(x).sum()), float(np.nansum(x)))
+    return out
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("store")
+    p.add_argument("--start", required=True, help="first day, YYYY-MM-DD (UTC)")
+    p.add_argument("--end", required=True, help="last day, YYYY-MM-DD (UTC), inclusive")
+    p.add_argument("--hours", default="0", help="UTC hours per day, comma-separated (default 0)")
+    p.add_argument("--locations", default=None, help="comma-separated location names (default: all)")
+    p.add_argument("--exclude", default=None,
+                   help="comma-separated cells/stations to drop entirely, with their slope slots "
+                        "(ID and ID1..ID4, which a raw store shows as extra locations when a cell "
+                        "has no checkpoint)")
+    p.add_argument("--name", required=True, help="output name, without extension")
+    p.add_argument("--out-dir", default=".")
+    p.add_argument("--formats", default="nc,zarr", help="nc, zarr or both (default)")
+    p.add_argument("--complevel", type=int, default=4, help="NetCDF zlib level")
+    p.add_argument("--lazy", action="store_true",
+                   help="stream instead of loading the subset (small-memory laptop; slower)")
+    p.add_argument("--overwrite", action="store_true", help="replace existing outputs")
+    a = p.parse_args()
+
+    warnings.filterwarnings("ignore")
+    import dask
+    import xsnow
+
+    if a.lazy:
+        # one chunk at a time: parallel reads of the raw store used up a 7 GB WSL
+        dask.config.set(scheduler="synchronous")
+
+    out_dir = Path(a.out_dir).expanduser()
+    formats = a.formats.split(",")
+    outs = {f: out_dir / f"{a.name}.{f}" for f in formats}
+    for f, o in outs.items():
+        if o.exists() and not a.overwrite:
+            raise SystemExit(f"{o} exists (use --overwrite)")
+
+    t0 = time.time()
+    ds = xsnow.read(a.store, lazy=True)
+    hours = [int(h) for h in a.hours.split(",")]
+    days = pd.date_range(a.start, a.end, freq="D")
+    times = pd.DatetimeIndex([d + pd.Timedelta(hours=h) for d in days for h in hours])
+    missing = times.difference(pd.DatetimeIndex(ds.data.time.values))
+    if len(missing):
+        raise SystemExit(f"not in the store: {[str(t) for t in missing]}")
+    sub = ds.sel(time=times.values)
+    if a.locations:
+        sub = sub.sel(location=a.locations.split(","))
+    dropped = []
+    if a.exclude:
+        drop = {f"{c}{k}" for c in a.exclude.split(",") for k in ("", "1", "2", "3", "4")}
+        names = [str(x) for x in sub.data.location.values]
+        dropped = [n for n in names if n in drop]
+        sub = sub.sel(location=[n for n in names if n not in drop])
+
+    # trim the layer axis to what the subset uses
+    n_layers = 0
+    if "layer" in sub.data.dims:
+        probe = "density" if "density" in sub.data else next(
+            v for v in sub.data.data_vars if "layer" in sub.data[v].dims)
+        other = [dim for dim in sub.data[probe].dims if dim != "layer"]
+        used = sub.data[probe].notnull().any(other).values
+        n_layers = int(np.nonzero(used)[0].max()) + 1 if used.any() else 1
+        sub = sub.isel(layer=slice(0, n_layers))
+
+    d = sub.data
+    if not a.lazy:
+        d.load()   # a week of 00 UTC maps is ~1-3 GB in memory: fine on a Fir node
+    print(f"subset {dict(d.sizes)}, {len(d.data_vars)} variables, {d.nbytes / 1e6:.0f} MB in memory, "
+          f"{time.time() - t0:.0f} s")
+    if dropped:
+        print(f"excluded {len(dropped)} locations: {', '.join(dropped)}")
+
+    # refuse to write an empty subset
+    empty = [v for v in CORE if v in d and not np.isfinite(np.asarray(d[v].values, float)).any()]
+    if empty:
+        raise SystemExit(f"all NaN in the subset, nothing written: {empty}")
+    ref = fingerprint(d)
+    print(f"check values: {json.dumps(ref)}")
+
+    d.attrs.update({
+        "xsnow_sample_name": a.name,
+        "xsnow_sample_source": str(Path(a.store).name),
+        "xsnow_sample_selection": f"days {a.start}..{a.end}, UTC hours {hours}, "
+                                  f"locations {'all' if not a.locations else a.locations}"
+                                  f"{', excluded ' + ','.join(dropped) if dropped else ''}, "
+                                  f"layers trimmed to {n_layers}",
+        "xsnow_sample_snowpack_version": d.attrs.get("snowpack_version", ""),
+    })
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for f, o in outs.items():
+        t1 = time.time()
+        if o.exists():
+            shutil.rmtree(o) if o.is_dir() else o.unlink()
+        if f == "nc":
+            xsnow.to_netcdf(sub, o, complevel=a.complevel)
+        elif f == "zarr":
+            xsnow.to_zarr(sub, o, mode="w-", atomic=True)
+        else:
+            raise SystemExit(f"unknown format {f}")
+        back = xsnow.read(str(o), lazy=True).data
+        got = fingerprint(back)
+        size = (sum(x.stat().st_size for x in o.rglob("*") if x.is_file()) if o.is_dir()
+                else o.stat().st_size)
+        same = all(got.get(k, (None,))[0] == v[0] and np.isclose(got[k][1], v[1], rtol=1e-5)
+                   for k, v in ref.items())
+        print(f"wrote {o}: {size / 1e6:.1f} MB, {time.time() - t1:.0f} s, read back "
+              f"{'matches' if same else 'DIFFERS: ' + json.dumps(got)}")
+        if not same:
+            raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
