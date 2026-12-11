@@ -108,6 +108,10 @@ run_one() {   # $1 = station, $2 = ini
     return $rc
 }
 export -f run_one
+# Parallelism is one SNOWPACK process per CPU (xargs below): no threads inside a process.
+# With all 32 job CPUs visible, the full-season Zarr flush failed re-reading tiles it had just
+# written ("has not expected size after filters") while the tiles on disk were fine.
+export OMP_NUM_THREADS=1 GDAL_NUM_THREADS=1
 export SNOWPACK_BIN RUN END LD_LIBRARY_PATH
 
 : > "$RUN/status.txt"
