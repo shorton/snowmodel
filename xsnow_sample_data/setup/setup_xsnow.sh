@@ -16,7 +16,7 @@ source "$XS_VENV_DIR/bin/activate"
 pip install --no-index --upgrade pip || pip install --upgrade pip
 pip install "xsnow @ git+$XSNOW_URL@$XSNOW_REV"
 
-python - <<'EOF' || { echo "xsnow import failed. If netCDF4 is the problem: module load hdf5 netcdf, add them to XS_PY_MODULES, re-run." >&2; exit 1; }
+python - <<'EOF' || { echo "xsnow import failed. If netCDF4 is the problem, check the modules in XS_PY_MODULES (config.sh; mpi4py is needed) and re-run." >&2; exit 1; }
 import importlib.metadata as md
 import netCDF4, xarray, zarr, dask
 import xsnow

@@ -83,7 +83,8 @@ load_run_modules() {
 # Separate venv: xsnow needs Python >= 3.12, xarray >= 2026.7 and zarr 3, which must not
 # leak into the archive2smet venv. Pinned to the commit the laptop env and nivix use.
 XS_VENV_DIR=${XS_VENV_DIR:-$HOME/python/xsnow}
-XS_PY_MODULES=${XS_PY_MODULES:-"StdEnv/2023 python/3.12"}
+# mpi4py: the Alliance netCDF4 wheel is built with MPI and imports it (module, not a pip package)
+XS_PY_MODULES=${XS_PY_MODULES:-"StdEnv/2023 python/3.12 mpi4py"}
 XSNOW_URL=${XSNOW_URL:-https://gitlab.com/avacollabra/postprocessing/xsnow}
 XSNOW_REV=${XSNOW_REV:-568530be367c4da52ff61748170c5f8c29f7ffe6}
 SAMPLE_OUT=${SAMPLE_OUT:-$WORK/samples}       # public sample subsets (.nc + .zarr)
