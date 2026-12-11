@@ -92,6 +92,8 @@ cp "$SMET_DIR/$SET/smet_qc.csv" "$SMET_DIR/$SET/points.csv" "$RUN/" 2>/dev/null 
 run_one() {   # $1 = station, $2 = ini
     "$SNOWPACK_BIN" -c "$2" -s "$1" -e "$END" > "$RUN/logs/$1.log" 2>&1
     local rc=$?
+    # SNOWPACK exits 0 when it stops early for lack of forcing: treat that as a failure.
+    if [ $rc -eq 0 ] && grep -q "No valid data for station" "$RUN/logs/$1.log"; then rc=90; fi
     echo "$1 $rc" >> "$RUN/status.txt"
     return $rc
 }
@@ -103,6 +105,9 @@ FIRST=$(head -n 1 "$LIST")
 echo "$(date '+%F %T') init run: $FIRST ($NLOC slots, end $END)"
 if ! run_one "$FIRST" "$RUN/init.ini"; then
     echo "ERROR: init run failed, see $RUN/logs/$FIRST.log" >&2; tail -n 30 "$RUN/logs/$FIRST.log" >&2; exit 1
+fi
+if [ ! -d "$STORE" ]; then
+    echo "ERROR: init run did not create $STORE, see $RUN/logs/$FIRST.log" >&2; tail -n 30 "$RUN/logs/$FIRST.log" >&2; exit 1
 fi
 
 N=$(($(wc -l < "$LIST") - 1))

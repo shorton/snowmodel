@@ -7,7 +7,11 @@ SAMPLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # ---- Season ----
 SEASON=${SEASON:-2026}                         # 2026 = winter 2025-26 (nwp_archives convention)
-SEASON_START=${SEASON_START:-2025-09-01T00:00:00}
+SEASON_START=${SEASON_START:-2025-09-01T00:00:00}    # first forcing hour and ZARR_TIME_ORIGIN
+# SNOWPACK starts (.sno ProfileDate) one output step later: PSUM ACCUMULATE needs forcing
+# before the first time step, so a start at the first SMET hour stops at once with
+# "missing { precipitation }". Zarr slot 0 (Sep 1 00:00) stays empty; no snow then anyway.
+SIM_START=${SIM_START:-2025-09-01T06:00:00}
 SMET_END=${SMET_END:-2026-05-31T23:00:00}      # last forcing hour (all inside HRDPS_20260531.grib2)
 SEASON_END=${SEASON_END:-2026-05-31T18:00:00}  # SNOWPACK end date (-e): last 6 h slot with forcing
 OUTPUT_STEP_S=21600                            # 6 h profiles + timeseries

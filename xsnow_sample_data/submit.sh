@@ -33,7 +33,7 @@ case "${1:-}" in
         load_py
         for s in $SETS; do
             [ -f "$SMET_DIR/$s/points.csv" ] || { echo "no $SMET_DIR/$s/points.csv - run smet first" >&2; exit 1; }
-            python "$SAMPLE_DIR/snowpack/make_sno.py" --csv "$SMET_DIR/$s/points.csv" --out "$SNO_DIR/$s" --date "$SEASON_START"
+            python "$SAMPLE_DIR/snowpack/make_sno.py" --csv "$SMET_DIR/$s/points.csv" --out "$SNO_DIR/$s" --date "$SIM_START"
         done ;;
     snowpack-test)
         sb snowpack_test 1:00:00 8G 2 "$SAMPLE_DIR/snowpack/run_snowpack.sh" \
