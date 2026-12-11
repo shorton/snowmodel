@@ -8,6 +8,7 @@
 #   ./submit.sh snowpack-glacier-test  # 2 glacier cells, Sep 1 - Oct 15, own store (Slurm)
 #   ./submit.sh snowpack-sites     # 9 sites x 5 slopes -> ca2526_sites.zarr  (Slurm)
 #   ./submit.sh snowpack-glacier   # 158 cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
+#   ./submit.sh snowpack-rerun SET ID [ID ...]  # re-run stations into an existing store (Slurm)
 #   ./submit.sh status             # queue + run summaries
 #
 # smet and sno run every set in $SETS (default "sites glacier"); e.g. SETS=glacier ./submit.sh smet
@@ -45,12 +46,16 @@ case "${1:-}" in
         sb snowpack_sites 6:00:00 16G 8 "$SAMPLE_DIR/snowpack/run_snowpack.sh" "SET=sites" ;;
     snowpack-glacier)
         sb snowpack_glacier 24:00:00 96G 32 "$SAMPLE_DIR/snowpack/run_snowpack.sh" "SET=glacier" ;;
+    snowpack-rerun)
+        [ $# -ge 3 ] || { echo "usage: ./submit.sh snowpack-rerun sites|glacier ID [ID ...]" >&2; exit 1; }
+        set_csv "$2" > /dev/null
+        sb "snowpack_rerun_$2" 2:00:00 8G 1 "$SAMPLE_DIR/snowpack/run_snowpack.sh" "SET=$2,RERUN=${*:3}" ;;
     status)
         squeue -u "$USER" || true
         for r in "$RUN_DIR"/*/; do
-            [ -f "$r/status.txt" ] && echo "$(basename "$r"): $(wc -l < "$r/status.txt") done, $(awk '$2!=0' "$r/status.txt" | wc -l) failed"
+            [ -f "$r/status.txt" ] && awk -v n="$(basename "$r")" '{last[$1]=$2} END {d=0; f=0; for (s in last) {d++; if (last[s]!=0) f++}; print n": "d" done, "f" failed"}' "$r/status.txt"
         done
         ls -t "$LOG_DIR" 2>/dev/null | head ;;
     *)
-        sed -n '2,14p' "$0"; exit 1 ;;
+        sed -n '2,15p' "$0"; exit 1 ;;
 esac

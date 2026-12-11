@@ -1,6 +1,7 @@
 #!/bin/bash
 # Slurm job body: run SNOWPACK for one station set into one shared Zarr store.
 #   SET=sites|glacier   NPAR=<parallel processes>   END=<override end date, for tests>
+#   RERUN="ID1 ID2"  re-run those stations into the existing store (see below)
 # Submit with ../submit.sh snowpack-sites | snowpack-glacier | snowpack-test
 #
 # Layout: stations/<set> csv order -> zarr_station_index.sh (5 slots per station:
@@ -25,6 +26,48 @@ CSV=$(set_csv "$SET")
 LIST=$RUN/stations.txt
 tail -n +2 "$CSV" | cut -d, -f1 | tr -d '\r' | grep -v '^$' > "$LIST"
 [ -n "${ONLY:-}" ] && head -n "$ONLY" "$LIST" > "$LIST.tmp" && mv "$LIST.tmp" "$LIST"
+
+run_one() {   # $1 = station, $2 = ini
+    "$SNOWPACK_BIN" -c "$2" -s "$1" -e "$END" > "$RUN/logs/$1.log" 2>&1
+    local rc=$?
+    # SNOWPACK exits 0 when it stops early for lack of forcing: treat that as a failure.
+    if [ $rc -eq 0 ] && grep -q "No valid data for station" "$RUN/logs/$1.log"; then rc=90; fi
+    echo "$1 $rc" >> "$RUN/status.txt"
+    return $rc
+}
+export -f run_one
+# Parallelism is one SNOWPACK process per CPU (xargs below): no threads inside a process.
+export OMP_NUM_THREADS=1 GDAL_NUM_THREADS=1
+export SNOWPACK_BIN RUN END LD_LIBRARY_PATH
+
+# ---- RERUN="ID1 ID2": re-run stations into the EXISTING store, one at a time ----
+# Their own location chunk is deleted first in every location-first array (main and
+# checkpoint), so each chunk is again written exactly once (GDAL 3.9.1 cannot re-load
+# chunks it wrote). Reuses the store's run.ini and station_index.txt unchanged.
+if [ -n "${RERUN:-}" ]; then
+    [ -d "$STORE" ] && [ -f "$RUN/run.ini" ] && [ -f "$RUN/station_index.txt" ] \
+        || { echo "ERROR: RERUN needs an existing $STORE, run.ini and station_index.txt" >&2; exit 1; }
+    for s in ${RERUN//,/ }; do
+        slot=$(awk -v s="$s" '$1 == s {print $2}' "$RUN/station_index.txt")
+        [ -n "$slot" ] || { echo "ERROR: $s is not in $RUN/station_index.txt" >&2; exit 1; }
+        chunk=$((slot / 5))
+        n=$(python3 - "$STORE" "$chunk" <<'PY'
+import json, pathlib, sys
+store, chunk, n = pathlib.Path(sys.argv[1]), sys.argv[2], 0
+for za in list(store.glob("*/.zattrs")) + list(store.glob("checkpoint/*/.zattrs")):
+    if (json.loads(za.read_text()).get("_ARRAY_DIMENSIONS") or [None])[0] != "location":
+        continue
+    for f in list(za.parent.glob(chunk)) + list(za.parent.glob(chunk + ".*")):
+        f.unlink(); n += 1
+print(n)
+PY
+)
+        echo "$(date '+%F %T') rerun $s: slot $slot, location chunk $chunk, removed $n chunk files"
+        [ -f "$RUN/logs/$s.log" ] && mv "$RUN/logs/$s.log" "$RUN/logs/$s.prev.log"
+        run_one "$s" "$RUN/run.ini" && echo "  $s ok" || echo "  $s FAILED (rc $?), see $RUN/logs/$s.log"
+    done
+    exit 0
+fi
 
 # The store layout is fixed when the archive is created: refuse to append to an old one.
 if [ -e "$STORE" ]; then
@@ -109,19 +152,6 @@ cp "$SNOWPACK_PREFIX/VERSIONS.txt" "$RUN/" 2>/dev/null || true
 cp "$SAMPLE_DIR/snowpack/master_ops2526.ini" "$CSV" "$RUN/"
 cp "$SMET_DIR/$SET/smet_qc.csv" "$SMET_DIR/$SET/points.csv" "$RUN/" 2>/dev/null || true
 
-run_one() {   # $1 = station, $2 = ini
-    "$SNOWPACK_BIN" -c "$2" -s "$1" -e "$END" > "$RUN/logs/$1.log" 2>&1
-    local rc=$?
-    # SNOWPACK exits 0 when it stops early for lack of forcing: treat that as a failure.
-    if [ $rc -eq 0 ] && grep -q "No valid data for station" "$RUN/logs/$1.log"; then rc=90; fi
-    echo "$1 $rc" >> "$RUN/status.txt"
-    return $rc
-}
-export -f run_one
-# Parallelism is one SNOWPACK process per CPU (xargs below): no threads inside a process.
-export OMP_NUM_THREADS=1 GDAL_NUM_THREADS=1
-export SNOWPACK_BIN RUN END LD_LIBRARY_PATH
-
 : > "$RUN/status.txt"
 FIRST=$(head -n 1 "$LIST")
 echo "$(date '+%F %T') init run: $FIRST ($NLOC slots, end $END)"
@@ -136,9 +166,17 @@ N=$(($(wc -l < "$LIST") - 1))
 echo "$(date '+%F %T') running $N more stations, $NPAR at a time"
 tail -n +2 "$LIST" | xargs -r -P "$NPAR" -I{} bash -c 'run_one "$1" "$RUN/run.ini"' _ {}
 
-FAILED=$(awk '$2 != 0' "$RUN/status.txt" | wc -l)
-echo "$(date '+%F %T') done: $(wc -l < "$RUN/status.txt") runs, $FAILED failed"
-awk '$2 != 0 {print "  failed:", $1}' "$RUN/status.txt"
+# Every process rewrites the shared `time` coordinate at the end of its run. With many
+# finishing together, one can read a time tile another is rewriting ("Could not read tile
+# .../time/0 correctly", GLACIER_081/150, Dec 10); the failed run then skips its checkpoint.
+# Re-run failures one at a time, the same way as RERUN (own chunks deleted first).
+RETRY=$(awk '{last[$1]=$2} END {for (s in last) if (last[s] != 0) print s}' "$RUN/status.txt")
+[ -n "$RETRY" ] && RERUN="$RETRY" SET="$SET" TAG="$TAG" END="$END" bash "$SAMPLE_DIR/snowpack/run_snowpack.sh"
+
+# status.txt keeps every attempt; a station's last line is its result.
+FAILED=$(awk '{last[$1]=$2} END {n=0; for (s in last) if (last[s] != 0) n++; print n}' "$RUN/status.txt")
+echo "$(date '+%F %T') done: $(cut -d' ' -f1 "$RUN/status.txt" | sort -u | wc -l) stations, $FAILED failed"
+awk '{last[$1]=$2} END {for (s in last) if (last[s] != 0) print "  failed:", s}' "$RUN/status.txt"
 if [ -f "$STORE/_WRITE_INCOMPLETE" ]; then
     echo "ERROR: store marked incomplete:"; cat "$STORE/_WRITE_INCOMPLETE"; exit 1
 fi

@@ -5,6 +5,6 @@ BOW_SUMMIT,51.709373,-116.479040,2040,Banff,Bow Summit,coords: nwp_archives/arch
 WINDY_POINT,56.110,-129.515,1028,Bear Pass,Windy Point,station list 2026-12-10
 MT_ST_ANNE,52.265,-119.239,1880,MWHS,Mt St Anne,station list 2026-12-10
 FORTRESS_POWERLINE,50.82598,-115.19820,2100,Kananaskis,Fortress Powerline,INARCH Fortress station metadata (rounded 50.83/-115.20 in station list)
-TOMBSTONE,,,,Yukon,Tombstone,PENDING - coordinates from Eirik; scripts refuse to run until filled
+WOLF_CREEK_ALPINE,60.567,-135.150,1615,Yukon,Wolf Creek Alpine,INARCH Wolf Creek page (Alpine Tundra Station; windswept ridge-top plateau); replaces Tombstone 2026-12-11
 ERNEST_LAFORCE,48.930,-66.056,635,Quebec,Ernest-Laforce,station list 2026-12-10
 GROS_MORNE,49.595,-57.783,800,Newfoundland,Gros Morne,station list 2026-12-10
