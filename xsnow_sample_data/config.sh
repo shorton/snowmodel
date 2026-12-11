@@ -16,6 +16,9 @@ SMET_END=${SMET_END:-2026-05-31T23:00:00}      # last forcing hour (all inside H
 SEASON_END=${SEASON_END:-2026-05-31T18:00:00}  # SNOWPACK end date (-e): last 6 h slot with forcing
 OUTPUT_STEP_S=21600                            # 6 h profiles + timeseries
 ZARR_TOTAL_TIMES=${ZARR_TOTAL_TIMES:-1092}     # 2025-09-01T00 .. 2026-05-31T18 every 6 h = 273 days x 4
+# Must divide ZARR_TOTAL_TIMES: the plugin writes a short last (edge) chunk, which GDAL then
+# rejects on rewrite ("has not expected size after filters"). Default 24 failed (1092 = 45x24 + 12).
+ZARR_CHUNK_TIMES=${ZARR_CHUNK_TIMES:-28}       # 7 days; 1092 = 39 x 28
 
 # ---- Inputs on Fir ----
 NWP_ROOT=${NWP_ROOT:-/project/6005576/data/nwp}

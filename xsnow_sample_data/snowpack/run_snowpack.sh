@@ -35,6 +35,13 @@ fi
 "$SNOWPACK_PREFIX/bin/zarr_station_index.sh" "$LIST" 5 > "$RUN/station_index.txt"
 NLOC=$(wc -l < "$RUN/station_index.txt")
 
+# Every Zarr dimension must divide evenly into chunks (the plugin writes short edge chunks
+# that GDAL cannot read back).
+for d in "times $ZARR_TOTAL_TIMES $ZARR_CHUNK_TIMES" "locations $NLOC 5"; do
+    set -- $d
+    [ $(($2 % $3)) -eq 0 ] || { echo "ERROR: $1: $2 is not a multiple of the chunk size $3" >&2; exit 1; }
+done
+
 # Inputs present?
 for s in $(cat "$LIST"); do
     [ -f "$SMET_DIR/$SET/$s.smet" ] || { echo "missing $SMET_DIR/$SET/$s.smet" >&2; exit 1; }
@@ -75,6 +82,7 @@ ZARR_TOTAL_LOCATIONS = $NLOC
 ZARR_TOTAL_TIMES = $ZARR_TOTAL_TIMES
 ZARR_TIME_ORIGIN = $SEASON_START
 ZARR_TIME_STEP = $OUTPUT_STEP_S
+ZARR_CHUNK_TIMES = $ZARR_CHUNK_TIMES
 ZARR_CHUNK_LOCATIONS = 5
 ZARR_STATION_INDEX_FILE = $RUN/station_index.txt
 ZARR_SHARED_ARCHIVE = TRUE
