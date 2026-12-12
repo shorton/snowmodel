@@ -68,6 +68,8 @@ def netcdf_safe(xsnow, sub):
     changed = set()
     for attrs in [out.attrs, *(var.attrs for var in out.variables.values())]:
         for k, v in list(attrs.items()):
+            if k == "mapping":     # xsnow.to_netcdf stores it as mapping_json and restores it
+                continue
             if not ok(v):
                 attrs[k] = json.dumps(v, default=str)
                 changed.add(k)
