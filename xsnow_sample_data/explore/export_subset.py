@@ -2,8 +2,9 @@
 """
 Cut a sample subset from an xsnow-readable store and save it as xsnow NetCDF and Zarr.
 
-Selects the days [start, end] at the given UTC hours (default: 00 UTC once a day), every
-location and slope unless --locations is given, drops --exclude cells entirely, trims the
+Selects the days [start, end] (default: the whole store) at the given UTC hours (default:
+00 UTC once a day; `all` keeps every time step), every location and slope unless
+--locations / --inclination narrow it, drops --exclude cells entirely, trims the
 layer axis to the deepest profile in the subset, and writes <out-dir>/<name>.nc and
 <out-dir>/<name>.zarr. Selection and source are recorded in the global attributes.
 
@@ -16,6 +17,7 @@ read back and compared with the subset on HS and density.
 
     python export_subset.py STORE.zarr --start 2026-01-10 --end 2026-01-16 \\
         --exclude GLACIER_081,GLACIER_150 --name canada_gridded --out-dir samples
+    python export_subset.py STORE.zarr --hours all --inclination 0 --name canada_sites
 """
 import argparse
 import json
@@ -81,9 +83,12 @@ def netcdf_safe(xsnow, sub):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("store")
-    p.add_argument("--start", required=True, help="first day, YYYY-MM-DD (UTC)")
-    p.add_argument("--end", required=True, help="last day, YYYY-MM-DD (UTC), inclusive")
-    p.add_argument("--hours", default="0", help="UTC hours per day, comma-separated (default 0)")
+    p.add_argument("--start", default=None, help="first day, YYYY-MM-DD (UTC; default: store start)")
+    p.add_argument("--end", default=None, help="last day, YYYY-MM-DD (UTC), inclusive (default: store end)")
+    p.add_argument("--hours", default="0",
+                   help="UTC hours per day, comma-separated, or 'all' for every time step (default 0)")
+    p.add_argument("--inclination", type=float, default=None,
+                   help="keep only slopes of this inclination, e.g. 0 for flat (default: all slopes)")
     p.add_argument("--locations", default=None, help="comma-separated location names (default: all)")
     p.add_argument("--exclude", default=None,
                    help="comma-separated cells/stations to drop entirely, with their slope slots "
@@ -115,13 +120,24 @@ def main():
 
     t0 = time.time()
     ds = xsnow.read(a.store, lazy=True)
-    hours = [int(h) for h in a.hours.split(",")]
-    days = pd.date_range(a.start, a.end, freq="D")
-    times = pd.DatetimeIndex([d + pd.Timedelta(hours=h) for d in days for h in hours])
-    missing = times.difference(pd.DatetimeIndex(ds.data.time.values))
-    if len(missing):
-        raise SystemExit(f"not in the store: {[str(t) for t in missing]}")
+    have = pd.DatetimeIndex(ds.data.time.values)
+    start = pd.Timestamp(a.start) if a.start else have[0].normalize()
+    end = pd.Timestamp(a.end) if a.end else have[-1].normalize()
+    if a.hours == "all":
+        hours = "all"
+        times = have[(have >= start) & (have < end + pd.Timedelta(days=1))]
+        if not len(times):
+            raise SystemExit(f"no time steps in {start.date()}..{end.date()}")
+    else:
+        hours = [int(h) for h in a.hours.split(",")]
+        days = pd.date_range(start, end, freq="D")
+        times = pd.DatetimeIndex([d + pd.Timedelta(hours=h) for d in days for h in hours])
+        missing = times.difference(have)
+        if len(missing):
+            raise SystemExit(f"not in the store: {[str(t) for t in missing]}")
     sub = ds.sel(time=times.values)
+    if a.inclination is not None:
+        sub = sub.sel(slope={"inclination": a.inclination})
     if a.locations:
         sub = sub.sel(location=a.locations.split(","))
     dropped = []
@@ -143,7 +159,7 @@ def main():
 
     d = sub.data
     if not a.lazy:
-        d.load()   # a week of 00 UTC maps is ~1-3 GB in memory: fine on a Fir node
+        d.load()   # canada_gridded ~0.7 GB, canada_sites (season, flat) a few GB: fine on a Fir node
     print(f"subset {dict(d.sizes)}, {len(d.data_vars)} variables, {d.nbytes / 1e6:.0f} MB in memory, "
           f"{time.time() - t0:.0f} s")
     if dropped:
@@ -159,7 +175,9 @@ def main():
     d.attrs.update({
         "xsnow_sample_name": a.name,
         "xsnow_sample_source": str(Path(a.store).name),
-        "xsnow_sample_selection": f"days {a.start}..{a.end}, UTC hours {hours}, "
+        "xsnow_sample_selection": f"days {start.date()}..{end.date()}, UTC hours {hours}, "
+                                  f"{len(times)} time steps, "
+                                  f"slopes {'all' if a.inclination is None else f'inclination {a.inclination:g}'}, "
                                   f"locations {'all' if not a.locations else a.locations}"
                                   f"{', excluded ' + ','.join(dropped) if dropped else ''}, "
                                   f"layers trimmed to {n_layers}",

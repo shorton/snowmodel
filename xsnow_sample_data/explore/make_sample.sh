@@ -12,8 +12,12 @@ case "$SAMPLE" in
         # (their first run lost its checkpoint; left out by choice even after the rerun).
         SET=glacier
         ARGS=(--start 2026-01-10 --end 2026-01-16 --hours 0 --exclude GLACIER_081,GLACIER_150) ;;
+    canada_sites)
+        # the 9 research sites, flat slope only, every 6 h step of the season
+        SET=sites
+        ARGS=(--hours all --inclination 0) ;;
     *)
-        echo "unknown sample $SAMPLE (presets: canada_gridded)" >&2; exit 1 ;;
+        echo "unknown sample $SAMPLE (presets: canada_gridded, canada_sites)" >&2; exit 1 ;;
 esac
 
 SRC=$RUN_DIR/$SET/ca2526_${SET}_xsnow.zarr
