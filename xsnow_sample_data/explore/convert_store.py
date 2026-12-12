@@ -19,6 +19,7 @@ Checks after the write (exit 1 if one fails):
 """
 import argparse
 import logging
+import os
 import time
 from pathlib import Path
 
@@ -94,6 +95,14 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     import xsnow
+    # xsnow gives each worker os.cpu_count() // workers dask threads. On a Fir compute node
+    # os.cpu_count() is the whole node, not the job's cores, so 8 workers ran ~24 threads each
+    # and the job was OOM-killed at 64 GB (Dec 11). Count only the cores this job may use.
+    if hasattr(os, "sched_getaffinity"):
+        n_cpus = len(os.sched_getaffinity(0))
+        os.cpu_count = lambda: n_cpus
+        print(f"cores for this job: {n_cpus}, {a.workers} worker(s), "
+              f"{max(1, n_cpus // a.workers)} dask thread(s) each")
     dst = Path(a.dst)
     ids = pd.read_csv(a.csv)["station_id"].astype(str).tolist()
     if not a.check_only:
