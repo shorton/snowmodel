@@ -84,11 +84,16 @@ def main():
     p.add_argument("dst")
     p.add_argument("--csv", required=True, help="the run's station csv (station_id column)")
     p.add_argument("--times", type=int, required=True, help="expected time steps (ZARR_TOTAL_TIMES - 1)")
-    p.add_argument("--chunks", default="balanced",
-                   help="xsnow chunk preset: balanced (20 locations x 120 steps; maps and "
-                        "series both fine), profile (1 location, whole season) or map")
+    # profile: one location's whole season per chunk. xsnow's block writer evaluates a block
+    # in one piece unless the archive's time chunks (28) meet the store's time chunks; with
+    # slot 0 dropped the archive edges fall on odd steps (27, 55, ...), so they never meet an
+    # even chunk and every block is a whole season anyway. 'balanced' (20 locations) then
+    # needed ~45 GB per worker and was OOM-killed (Dec 11). One location per block: ~2 GB.
+    p.add_argument("--chunks", default="profile",
+                   help="xsnow chunk preset (default profile; see the comment above)")
     p.add_argument("--workers", type=int, default=1)
-    p.add_argument("--block-locations", type=int, default=20)
+    p.add_argument("--block-locations", type=int, default=1,
+                   help="locations per worker block; memory grows with it (~2 GB each)")
     p.add_argument("--check-day", default="2026-02-01T00:00", help="day for the NaN check")
     p.add_argument("--check-only", action="store_true", help="only check an existing DST")
     a = p.parse_args()

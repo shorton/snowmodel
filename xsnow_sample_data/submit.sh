@@ -55,7 +55,7 @@ case "${1:-}" in
     xsnow-convert)
         [ $# -eq 2 ] || { echo "usage: ./submit.sh xsnow-convert sites|glacier" >&2; exit 1; }
         set_csv "$2" > /dev/null
-        sb "xsnow_convert_$2" 8:00:00 64G 8 "$SAMPLE_DIR/explore/convert_store.sh" "SET=$2" ;;
+        sb "xsnow_convert_$2" 8:00:00 96G 8 "$SAMPLE_DIR/explore/convert_store.sh" "SET=$2" ;;
     sample)
         [ $# -eq 2 ] || { echo "usage: ./submit.sh sample NAME   (presets in explore/make_sample.sh)" >&2; exit 1; }
         sb "sample_$2" 2:00:00 32G 4 "$SAMPLE_DIR/explore/make_sample.sh" "SAMPLE=$2" ;;

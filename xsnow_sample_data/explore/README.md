@@ -8,7 +8,7 @@ looking at the results (nivix). The raw archive on Fir is only ever read.
 |---|---|
 | `fix_store.py` | finds and fixes what stops xsnow reading a raw store: lost `_ARRAY_DIMENSIONS`, `MS_Rain`/`MS_Snow` as per-step sums (→ rates). Run directly it fixes **in place** (laptop copy only); dry run by default. |
 | `make_view.py` | Fir: a *view* of a raw store (links to its arrays, real copies only of what is fixed), with the fixes applied there. Writes never pass through a link. A few MB. |
-| `convert_store.py` | view → native xsnow store (`convert_snowpack_zarr`, `balanced` chunks), then checks: location ids = csv, time count, core units, no all-NaN core variable on 2026-02-01. |
+| `convert_store.py` | view → native xsnow store (`convert_snowpack_zarr`, `profile` chunks: one location's season per chunk, one location per worker block, ~2 GB each), then checks: location ids = csv, time count, core units, no all-NaN core variable on 2026-02-01. |
 | `convert_store.sh` | Slurm job for the two above (`./submit.sh xsnow-convert SET`). Refuses if `status.txt` lists failed stations (`ALLOW_FAILED=1` to override). |
 | `export_subset.py` | days × UTC hours × locations → `<name>.nc` + `<name>.zarr`, layers trimmed. Refuses to write an all-NaN subset; reads both files back and compares HS/density. |
 | `make_sample.sh` | Slurm job with the named sample presets (`./submit.sh sample NAME`). Presets: `canada_gridded`. |
