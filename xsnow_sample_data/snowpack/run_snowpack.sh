@@ -93,9 +93,11 @@ for s in $(cat "$LIST"); do
     done
 done
 
-# Sites also write .pro files, so xsnow's PRO and Zarr readers can be compared on the same run.
+# Zarr only, for both sets. The plan was "ZARR PRO" for sites (compare xsnow's PRO and Zarr
+# readers on one run), but the plugin refuses it: "PROF_FORMAT listing ZARR together with
+# PRO/PRF ... run twice, once per format" (sites test, Dec 11). If .pro files are wanted,
+# run the sites a second time with PROF_FORMAT = PRO and no ZARR output.
 PROF_FORMAT="ZARR"
-[ "$SET" = "sites" ] && PROF_FORMAT="ZARR PRO"
 
 write_ini() {   # $1 = ini path, $2 = extra [Output] lines
     cat > "$1" <<EOF

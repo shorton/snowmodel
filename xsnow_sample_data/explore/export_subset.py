@@ -51,6 +51,31 @@ def fingerprint(d):
     return out
 
 
+def netcdf_safe(xsnow, sub):
+    """Copy of the subset whose attributes NetCDF can hold: dict (and other non-NetCDF) values
+    as JSON text. The native store carries e.g. 'xsnow:last_operation' as a dict, which
+    xsnow.to_netcdf passes through and xarray refuses (Dec 11; xsnow ticket). Data is shared,
+    attributes are copied, so the .zarr output keeps the originals."""
+    out = sub.data.copy(deep=False)
+
+    def ok(v):
+        if isinstance(v, (str, bytes, np.ndarray, np.number)) or (
+                isinstance(v, (int, float)) and not isinstance(v, bool)):
+            return True
+        return isinstance(v, (list, tuple)) and all(
+            isinstance(x, (str, int, float, np.number)) and not isinstance(x, bool) for x in v)
+
+    changed = set()
+    for attrs in [out.attrs, *(var.attrs for var in out.variables.values())]:
+        for k, v in list(attrs.items()):
+            if not ok(v):
+                attrs[k] = json.dumps(v, default=str)
+                changed.add(k)
+    if changed:
+        print(f"NetCDF: attributes stored as JSON text: {', '.join(sorted(changed))}")
+    return xsnow.xsnowDataset(out)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("store")
@@ -145,7 +170,7 @@ def main():
         if o.exists():
             shutil.rmtree(o) if o.is_dir() else o.unlink()
         if f == "nc":
-            xsnow.to_netcdf(sub, o, complevel=a.complevel)
+            xsnow.to_netcdf(netcdf_safe(xsnow, sub), o, complevel=a.complevel)
         elif f == "zarr":
             xsnow.to_zarr(sub, o, mode="w-", atomic=True)
         else:
