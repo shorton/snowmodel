@@ -29,7 +29,7 @@ bash setup/setup_xsnow.sh         # once: separate xsnow venv ~/python/xsnow
 # then Globus $WORK/samples to the laptop and run samples/publish.sh (-> AvaCollabra Drive)
 ```
 
-Issues found in the Zarr plugin and xsnow are listed in `../DEVELOPER_NOTES.md`.
+Issues found in the Zarr plugin and xsnow are listed in `DEVELOPER_NOTES.md`.
 
 To run one set on its own (e.g. glacier while a site is still pending), set `SETS` for the SMET and sno steps:
 

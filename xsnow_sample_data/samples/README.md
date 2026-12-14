@@ -68,4 +68,4 @@ nivix --file ~/data/xsnow_sample_2526/samples/canada_gridded.nc --no-browser --p
 - **The store still has GLACIER_156–158.** They were dropped from the csv later, and `canada_gridded` excludes them. `convert_store.py --check-only` against the 155-cell csv reports them as extra.
 - **Slot 0 is empty.** Time slot 0 (2025-09-01T00) has no data and xsnow drops it, so data starts at 2025-09-01T06.
 
-Plugin and xsnow issues: `../../DEVELOPER_NOTES.md`.
+Plugin and xsnow issues: `../DEVELOPER_NOTES.md`.
