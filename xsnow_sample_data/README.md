@@ -5,7 +5,7 @@ HRDPS → SMET → SNOWPACK (`feature/zarr-plugin`) → two Zarr stores:
 | Store | Points | Forcing | Slots (×5: flat + 38° N/E/S/W) |
 |---|---|---|---|
 | `ca2526_sites.zarr` | 9 stations (`stations/sites.csv`) | nearest HRDPS cell, TA/RH lapse-corrected to station elevation | 45 |
-| `ca2526_glacier.zarr` | 155 ops cells of the GLACIER subregion (`stations/glacier_cells.csv`; the Dec 2026 store has 158, see below) | nearest HRDPS cell, uncorrected, at HRDPS DEM elevation | 775 |
+| `ca2526_glacier.zarr` | 153 ops cells of the GLACIER subregion (`stations/glacier_cells.csv`) | nearest HRDPS cell, uncorrected, at HRDPS DEM elevation | 765 |
 
 Season 2025-09-01T00 → 2026-05-31T18 UTC; profiles and timeseries every 6 h (1092 steps). Simulations start with no snow and no soil at 2025-09-01T06 (`SIM_START`; slot 0 stays empty, because precipitation accumulation needs forcing before the first step).
 Physics: the 2025-26 ops `master.ini` (copied verbatim to `snowpack/master_ops2526.ini`); only output keys are overridden in `snowpack/run_snowpack.sh`.
@@ -57,6 +57,6 @@ Fir modules: `StdEnv/2023 gcc cmake gdal` (≥ 3.7 with the Zarr driver, checked
 
 ZarrIO writes SNOWPACK's storage units (cm, %, mm, kPa; see each array's `units` attribute). xsnow's `open_snowpack_zarr` / `convert_snowpack_zarr` return xsnow registry units and raise if a unit has no conversion, so conversion to SI happens on read. Keep the raw store as the archive; publish the converted native xsnow store (`./submit.sh xsnow-convert SET`). The raw store needs two fixes first (lost `_ARRAY_DIMENSIONS`, `MS_Rain`/`MS_Snow` as per-step sums); `samples/make_view.py` applies them to a linked view, never to the raw store.
 
-`glacier_cells.csv` had 158 cells when the Dec 2026 glacier store was run. GLACIER_156–158 (around 50.8 N, 116.9 W, 30–40 km south-east of the grid, one per band) were removed afterwards: a re-run gives 155 cells, and the samples cut from the existing store exclude them.
+The Dec 2026 glacier store was run with 158 cells; 5 were dropped from `glacier_cells.csv` afterwards (GLACIER_081 and 150, and 156–158, 30–40 km south-east of the grid). The samples keep only the csv's cells.
 
 To re-run a store, delete it first: the layout and time axis are fixed when the store is created.

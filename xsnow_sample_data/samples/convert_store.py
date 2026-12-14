@@ -7,8 +7,9 @@ the layer axis cut to the deepest profile, and the empty slot 0 dropped. Every l
 (subsets, nivix, the internal tests) reads this store, not the raw archive.
 
 Checks after the write (exit 1 if one fails):
-  - locations: exactly the station ids of the run's csv (no extra flat slots from a missing
-    checkpoint, nothing missing);
+  - locations: every station id of the csv, and no extra slope slots (ID1..ID4, which a
+    cell without checkpoint shows as flat locations). Other extra ids (cells dropped from the
+    csv after the run) are only listed: the samples keep only the csv's ids;
   - times: the expected count (ZARR_TOTAL_TIMES - 1);
   - core variables in xsnow units, and none all-NaN on a mid-winter day;
   - every other variable that is all-NaN on that day is listed (some are by design,
@@ -51,8 +52,12 @@ def check(dst, ids, n_times, day):
     print(f"native store: {dict(d.sizes)}, {len(d.data_vars)} variables")
     names = [str(x) for x in d.location.values]
     extra, missing = sorted(set(names) - set(ids)), sorted(set(ids) - set(names))
-    if extra or missing:
-        bad.append(f"locations: extra {extra}, missing {missing}")
+    orphan = [n for n in extra if n[-1] in "1234" and n[:-1] in names]
+    if orphan or missing:
+        bad.append(f"locations: slope slots without checkpoint {orphan}, missing {missing}")
+    dropped = [n for n in extra if n not in orphan]
+    if dropped:
+        print(f"in the store but not in the csv (left out of samples): {', '.join(dropped)}")
     if d.sizes["time"] != n_times:
         bad.append(f"times: {d.sizes['time']}, expected {n_times}")
     print(f"time {pd.Timestamp(d.time.values[0])} .. {pd.Timestamp(d.time.values[-1])}")

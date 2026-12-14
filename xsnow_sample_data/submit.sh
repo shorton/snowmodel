@@ -7,7 +7,7 @@
 #   ./submit.sh snowpack-test      # 2 sites, Sep 1 - Oct 15, own store       (Slurm)
 #   ./submit.sh snowpack-glacier-test  # 2 glacier cells, Sep 1 - Oct 15, own store (Slurm)
 #   ./submit.sh snowpack-sites     # 9 sites x 5 slopes -> ca2526_sites.zarr  (Slurm)
-#   ./submit.sh snowpack-glacier   # 155 cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
+#   ./submit.sh snowpack-glacier   # 153 cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
 #   ./submit.sh snowpack-rerun SET ID [ID ...]  # re-run stations into an existing store (Slurm)
 #   ./submit.sh xsnow-convert SET  # raw store -> fixed view -> native xsnow store (Slurm)
 #   ./submit.sh sample NAME        # named public sample (.nc) from a native store (Slurm)

@@ -4,7 +4,7 @@ Cut a sample subset from an xsnow-readable store and save it as xsnow NetCDF (an
 
 Selects the days [start, end] (default: the whole store) at the given UTC hours (default:
 00 UTC once a day; `all` keeps every time step), every location and slope unless
---locations / --inclination narrow it, drops --exclude cells entirely, trims the
+--locations / --inclination narrow it, keeps only the station ids of --csv, trims the
 layer axis to the deepest profile in the subset, and writes <out-dir>/<name>.nc (with
 --formats nc,zarr also <name>.zarr). Selection and source are recorded in the global
 attributes; user, host and Fir paths are left out, since the files are shared publicly.
@@ -16,8 +16,8 @@ Safety: before anything is written, the subset is checked for all-NaN core varia
 earlier lazy export on the laptop wrote a file of NaN only); after the write, both files are
 read back and compared with the subset on HS and density.
 
-    python export_subset.py STORE.zarr --start 2026-01-10 --end 2026-01-16 \\
-        --exclude GLACIER_081,GLACIER_150 --name canada_gridded --out-dir samples
+    python export_subset.py STORE.zarr --start 2026-01-13 --end 2026-01-13 \\
+        --csv stations/glacier_cells.csv --name canada_gridded --out-dir samples
     python export_subset.py STORE.zarr --hours all --inclination 0 --name canada_sites
 """
 import argparse
@@ -102,10 +102,11 @@ def main():
     p.add_argument("--inclination", type=float, default=None,
                    help="keep only slopes of this inclination, e.g. 0 for flat (default: all slopes)")
     p.add_argument("--locations", default=None, help="comma-separated location names (default: all)")
-    p.add_argument("--exclude", default=None,
-                   help="comma-separated cells/stations to drop entirely, with their slope slots "
-                        "(ID and ID1..ID4, which a raw store shows as extra locations when a cell "
-                        "has no checkpoint)")
+    p.add_argument("--csv", default=None,
+                   help="keep only the station ids of this csv (station_id column); drops cells "
+                        "removed from the station list after the run, and in a raw store the "
+                        "extra slope slots (ID1..ID4) of a cell without checkpoint")
+    p.add_argument("--note", default=None, help="why this selection; stored as an attribute")
     p.add_argument("--name", required=True, help="output name, without extension")
     p.add_argument("--out-dir", default=".")
     p.add_argument("--formats", default="nc",
@@ -154,11 +155,11 @@ def main():
     if a.locations:
         sub = sub.sel(location=a.locations.split(","))
     dropped = []
-    if a.exclude:
-        drop = {f"{c}{k}" for c in a.exclude.split(",") for k in ("", "1", "2", "3", "4")}
+    if a.csv:
+        ids = set(pd.read_csv(a.csv)["station_id"].astype(str))
         names = [str(x) for x in sub.data.location.values]
-        dropped = [n for n in names if n in drop]
-        sub = sub.sel(location=[n for n in names if n not in drop])
+        dropped = [n for n in names if n not in ids]
+        sub = sub.sel(location=[n for n in names if n in ids])
 
     # trim the layer axis to what the subset uses
     n_layers = 0
@@ -176,7 +177,7 @@ def main():
     print(f"subset {dict(d.sizes)}, {len(d.data_vars)} variables, {d.nbytes / 1e6:.0f} MB in memory, "
           f"{time.time() - t0:.0f} s")
     if dropped:
-        print(f"excluded {len(dropped)} locations: {', '.join(dropped)}")
+        print(f"not in {Path(a.csv).name}, dropped: {', '.join(dropped)}")
 
     # refuse to write an empty subset
     empty = [v for v in CORE if v in d and not np.isfinite(np.asarray(d[v].values, float)).any()]
@@ -192,11 +193,14 @@ def main():
         "xsnow_sample_selection": f"days {start.date()}..{end.date()}, UTC hours {hours}, "
                                   f"{len(times)} time steps, "
                                   f"slopes {'all' if a.inclination is None else f'inclination {a.inclination:g}'}, "
-                                  f"locations {'all' if not a.locations else a.locations}"
-                                  f"{', excluded ' + ','.join(dropped) if dropped else ''}, "
+                                  f"locations {a.locations or 'all'}"
+                                  f"{f' in {Path(a.csv).name}' if a.csv else ''} "
+                                  f"({d.sizes['location']}), "
                                   f"layers trimmed to {n_layers}",
         "xsnow_sample_snowpack_version": d.attrs.get("snowpack_version", ""),
     })
+    if a.note:
+        d.attrs["xsnow_sample_note"] = a.note
 
     out_dir.mkdir(parents=True, exist_ok=True)
     for f, o in outs.items():
