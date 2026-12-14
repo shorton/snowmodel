@@ -1,5 +1,5 @@
 #!/bin/bash
-# xsnow venv for explore/ (native stores, sample subsets). Run on a Fir LOGIN node
+# xsnow venv for samples/ (native stores, sample subsets). Run on a Fir LOGIN node
 # (pip needs the internet for the xsnow git commit):
 #     bash setup/setup_xsnow.sh
 # Dependencies come from the Alliance wheelhouse (--no-index), as Alliance recommends; a

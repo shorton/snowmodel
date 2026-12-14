@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Cut a sample subset from an xsnow-readable store and save it as xsnow NetCDF and Zarr.
+Cut a sample subset from an xsnow-readable store and save it as xsnow NetCDF (and Zarr).
 
 Selects the days [start, end] (default: the whole store) at the given UTC hours (default:
 00 UTC once a day; `all` keeps every time step), every location and slope unless
 --locations / --inclination narrow it, drops --exclude cells entirely, trims the
-layer axis to the deepest profile in the subset, and writes <out-dir>/<name>.nc and
-<out-dir>/<name>.zarr. Selection and source are recorded in the global attributes.
+layer axis to the deepest profile in the subset, and writes <out-dir>/<name>.nc (with
+--formats nc,zarr also <name>.zarr). Selection and source are recorded in the global
+attributes; user, host and Fir paths are left out, since the files are shared publicly.
 
 The source is normally the native store from convert_store.py (SI units already). A raw
 SNOWPACK store also works if xsnow can read it (fix_store.py on a laptop copy).
@@ -21,6 +22,7 @@ read back and compared with the subset on HS and density.
 """
 import argparse
 import json
+import re
 import shutil
 import time
 import warnings
@@ -41,6 +43,16 @@ except ImportError:
     pass
 
 CORE = ("HS", "density", "temperature", "grain_size", "height")
+# global attributes with user, host or Fir paths: fine in the internal stores, not in public files
+PRIVATE = ("created_by", "xsnow_sample_view_of")
+
+
+def public_attrs(attrs):
+    """Drop PRIVATE attributes and the 'by user@host' part of SNOWPACK's history line."""
+    for k in PRIVATE:
+        attrs.pop(k, None)
+    if isinstance(attrs.get("history"), str):
+        attrs["history"] = re.sub(r",? by \S+@\S+,", ",", attrs["history"])
 
 
 def fingerprint(d):
@@ -96,7 +108,8 @@ def main():
                         "has no checkpoint)")
     p.add_argument("--name", required=True, help="output name, without extension")
     p.add_argument("--out-dir", default=".")
-    p.add_argument("--formats", default="nc,zarr", help="nc, zarr or both (default)")
+    p.add_argument("--formats", default="nc",
+                   help="nc (default; what gets shared), zarr, or nc,zarr")
     p.add_argument("--complevel", type=int, default=4, help="NetCDF zlib level")
     p.add_argument("--lazy", action="store_true",
                    help="stream instead of loading the subset (small-memory laptop; slower)")
@@ -172,6 +185,7 @@ def main():
     ref = fingerprint(d)
     print(f"check values: {json.dumps(ref)}")
 
+    public_attrs(d.attrs)
     d.attrs.update({
         "xsnow_sample_name": a.name,
         "xsnow_sample_source": str(Path(a.store).name),

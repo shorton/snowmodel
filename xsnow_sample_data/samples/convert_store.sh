@@ -25,7 +25,7 @@ fi
 
 load_xs
 export MPI4PY_RC_INITIALIZE=0   # see convert_store.py: no MPI in these jobs
-cd "$SAMPLE_DIR/explore" || exit 1
+cd "$SAMPLE_DIR/samples" || exit 1
 echo "== view $(date -u +%FT%TZ)"
 rm -rf "$VIEW" "$VIEW.stations.txt"      # only links and small copies
 python make_view.py "$RAW" "$VIEW" --station-index "$RUN/station_index.txt" || exit 1

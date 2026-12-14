@@ -7,10 +7,10 @@
 #   ./submit.sh snowpack-test      # 2 sites, Sep 1 - Oct 15, own store       (Slurm)
 #   ./submit.sh snowpack-glacier-test  # 2 glacier cells, Sep 1 - Oct 15, own store (Slurm)
 #   ./submit.sh snowpack-sites     # 9 sites x 5 slopes -> ca2526_sites.zarr  (Slurm)
-#   ./submit.sh snowpack-glacier   # 158 cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
+#   ./submit.sh snowpack-glacier   # 155 cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
 #   ./submit.sh snowpack-rerun SET ID [ID ...]  # re-run stations into an existing store (Slurm)
 #   ./submit.sh xsnow-convert SET  # raw store -> fixed view -> native xsnow store (Slurm)
-#   ./submit.sh sample NAME        # named public sample (.nc + .zarr) from a native store (Slurm)
+#   ./submit.sh sample NAME        # named public sample (.nc) from a native store (Slurm)
 #   ./submit.sh status             # queue + run summaries
 #
 # smet and sno run every set in $SETS (default "sites glacier"); e.g. SETS=glacier ./submit.sh smet
@@ -55,10 +55,10 @@ case "${1:-}" in
     xsnow-convert)
         [ $# -eq 2 ] || { echo "usage: ./submit.sh xsnow-convert sites|glacier" >&2; exit 1; }
         set_csv "$2" > /dev/null
-        sb "xsnow_convert_$2" 8:00:00 96G 8 "$SAMPLE_DIR/explore/convert_store.sh" "SET=$2" ;;
+        sb "xsnow_convert_$2" 8:00:00 96G 8 "$SAMPLE_DIR/samples/convert_store.sh" "SET=$2" ;;
     sample)
-        [ $# -eq 2 ] || { echo "usage: ./submit.sh sample NAME   (presets in explore/make_sample.sh)" >&2; exit 1; }
-        sb "sample_$2" 2:00:00 32G 4 "$SAMPLE_DIR/explore/make_sample.sh" "SAMPLE=$2" ;;
+        [ $# -eq 2 ] || { echo "usage: ./submit.sh sample NAME   (presets in samples/make_sample.sh)" >&2; exit 1; }
+        sb "sample_$2" 2:00:00 32G 4 "$SAMPLE_DIR/samples/make_sample.sh" "SAMPLE=$2" ;;
     status)
         squeue -u "$USER" || true
         for r in "$RUN_DIR"/*/; do
