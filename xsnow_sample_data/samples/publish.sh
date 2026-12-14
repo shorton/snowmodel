@@ -25,6 +25,22 @@ for f in "${FILES[@]}"; do [ -f "$DATA/$f" ] || { echo "missing $DATA/$f" >&2; e
 STAGE=$(mktemp -d -p "$DATA" .publish.XXXX)
 trap 'rm -rf "$STAGE"' EXIT
 cp "$HERE/$NB.ipynb" "$STAGE/"
+# state the gridded sample's day in the intro (the notebook says GRIDDED_DAY; the day is picked
+# on Fir by rank_days.py, so it is read from the file)
+python - "$DATA/canada_gridded.nc" "$STAGE/$NB.ipynb" <<'PY'
+import sys, nbformat, netCDF4, pandas as pd
+with netCDF4.Dataset(sys.argv[1]) as d:
+    t = pd.to_datetime(netCDF4.num2date(d["time"][:], d["time"].units,
+                                        only_use_cftime_datetimes=False,
+                                        only_use_python_datetimes=True))
+if len(t) != 1:
+    sys.exit(f"canada_gridded.nc has {len(t)} times, expected 1: re-cut it on Fir")
+nb = nbformat.read(sys.argv[2], as_version=4)
+day = f"{t[0]:%-d %B %Y}"
+nb.cells[0].source = nb.cells[0].source.replace("GRIDDED_DAY", day)
+nbformat.write(nb, sys.argv[2])
+print(f"canada_gridded day: {day}")
+PY
 CANADA_SAMPLES=$DATA jupyter nbconvert --to notebook --execute --inplace \
     --ExecutePreprocessor.timeout=1800 "$STAGE/$NB.ipynb"
 jupyter nbconvert --to html "$STAGE/$NB.ipynb"
@@ -38,5 +54,12 @@ if grep -lE "$USER@|/scratch/|/home/|/project/" "$STAGE/$NB.ipynb"; then
 fi
 
 cp "$STAGE/$NB.pdf" "$STAGE/$NB.ipynb" "$DEST/"
-for f in "${FILES[@]}"; do cmp -s "$DATA/$f" "$DEST/$f" || cp "$DATA/$f" "$DEST/"; done
+# copy a sample only if it is new or changed since the last copy (a byte compare over Drive
+# takes ~10 min per file); cp -p keeps the mtime, so a re-cut sample is newer than its copy
+for f in "${FILES[@]}"; do
+    if [ ! -f "$DEST/$f" ] || [ "$DATA/$f" -nt "$DEST/$f" ] ||
+       [ "$(stat -c %s "$DATA/$f")" != "$(stat -c %s "$DEST/$f")" ]; then
+        echo "copying $f"; cp -p "$DATA/$f" "$DEST/"
+    fi
+done
 ls -la "$DEST/"
