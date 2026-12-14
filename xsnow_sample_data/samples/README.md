@@ -26,8 +26,9 @@ What is shared, in Drive `AvaCollabra/Projects/xsnow/sample_data_canada` (`gdriv
 | `make_view.py` | A *view* of a raw store: links to its arrays, with real copies only of the fixed ones. Writes never pass through a link. A few MB. |
 | `convert_store.py` | View → native store (`convert_snowpack_zarr`, `profile` chunks, one location per worker block, ~2 GB each). Then checks: location ids = csv, time count, core units, no all-NaN core variable on 2026-02-01. `--check-only` re-checks a store. |
 | `convert_store.sh` | Slurm job for the two above. Refuses if `status.txt` lists failed stations (`ALLOW_FAILED=1` overrides). |
-| `export_subset.py` | Days × UTC hours × slopes × locations → `NAME.nc` (`--formats nc,zarr` adds Zarr). Trims layers and drops user, host and path attributes. Refuses an all-NaN subset; reads the output back and compares it. |
-| `make_sample.sh` | Slurm job with the named presets, so each selection is in git: `canada_gridded`, `canada_sites`. |
+| `export_subset.py` | Days × UTC hours × slopes × locations in the station csv → `NAME.nc` (`--formats nc,zarr` adds Zarr). Trims layers and drops user, host and path attributes. Refuses an all-NaN subset; reads the output back and compares it. |
+| `make_sample.sh` | Slurm job with the named presets, so each selection is in git: `canada_gridded` (one day, picked by `rank_days.py`), `canada_sites`. |
+| `rank_days.py` | Ranks the days of a native store by the spread across cells and slopes in HN24 and weakest-layer Sk38 (P90 − P10); the top day becomes `canada_gridded`. |
 | `canada_sample_data.ipynb` | The doc's source, kept in git without outputs. |
 | `publish.sh` | Laptop: executes the notebook against the samples and prints it to PDF with headless Chrome. Refuses if the output holds user or path strings. Copies the PDF, ipynb and `.nc` to `gdrive/`. |
 
@@ -64,8 +65,7 @@ nivix --file ~/data/xsnow_sample_2526/samples/canada_gridded.nc --no-browser --p
 
 ## Known store issues (Dec 2026 glacier run)
 
-- **GLACIER_081 and 150 have no checkpoint.** Their first run failed on the shared `time` write. Re-run them with `./submit.sh snowpack-rerun glacier GLACIER_081 GLACIER_150` before converting. `canada_gridded` leaves them out either way.
-- **The store still has GLACIER_156–158.** They were dropped from the csv later, and `canada_gridded` excludes them. `convert_store.py --check-only` against the 155-cell csv reports them as extra.
+- **The store has 158 cells, the csv 153.** GLACIER_081, 150 and 156–158 were dropped from the csv after the run. `convert_store.py` lists them as not in the csv, and `export_subset.py --csv` leaves them out of every sample.
 - **Slot 0 is empty.** Time slot 0 (2025-09-01T00) has no data and xsnow drops it, so data starts at 2025-09-01T06.
 
 Plugin and xsnow issues: `../DEVELOPER_NOTES.md`.
