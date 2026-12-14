@@ -28,7 +28,7 @@ What is shared, in Drive `AvaCollabra/Projects/xsnow/sample_data_canada` (`gdriv
 | `convert_store.sh` | Slurm job for the two above. Refuses if `status.txt` lists failed stations (`ALLOW_FAILED=1` overrides). |
 | `export_subset.py` | Days × UTC hours × slopes × locations in the station csv → `NAME.nc` (`--formats nc,zarr` adds Zarr). Trims layers and drops user, host and path attributes. Refuses an all-NaN subset; reads the output back and compares it. |
 | `make_sample.sh` | Slurm job with the named presets, so each selection is in git: `canada_gridded` (one day, picked by `rank_days.py`), `canada_sites`. |
-| `rank_days.py` | Ranks the days of a native store by the spread across cells and slopes in HN24 and weakest-layer Sk38 (P90 − P10); the top day becomes `canada_gridded`. |
+| `rank_days.py` | Ranks the Dec–Mar days of a native store by the spread (P90 − P10) of 24 h new snow across cells and slopes; the top day becomes `canada_gridded`. Sk38 was tried and dropped (see its docstring). |
 | `canada_sample_data.ipynb` | The doc's source, kept in git without outputs. |
 | `publish.sh` | Laptop: executes the notebook against the samples and prints it to PDF with headless Chrome. Refuses if the output holds user or path strings. Copies the PDF, ipynb and `.nc` to `gdrive/`. |
 

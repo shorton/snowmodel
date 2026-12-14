@@ -11,11 +11,11 @@ source "$SAMPLE_DIR/config.sh"
 PICK_DAY=
 case "$SAMPLE" in
     canada_gridded)
-        # GLACIER subregion, every cell and slope, at 00 UTC on the one day of the season with
-        # the largest spread across cells and slopes in new snow and Sk38 (rank_days.py)
+        # GLACIER subregion, every cell and slope, at 00 UTC on the Dec-Mar day with the
+        # largest spread in 24 h new snow across cells and slopes (rank_days.py)
         SET=glacier
         PICK_DAY=1
-        NOTE="00 UTC on the day with the largest spread across cells and slopes in HN24 and weakest-layer Sk38 (rank_days.py)"
+        NOTE="00 UTC on the Dec-Mar day with the largest spread in HN24 (24 h new snow) across cells and slopes (rank_days.py)"
         ARGS=(--hours 0) ;;
     canada_sites)
         # the 9 research sites, flat slope only, every 6 h step of the season
