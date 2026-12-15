@@ -5,7 +5,7 @@ HRDPS → SMET → SNOWPACK (`feature/zarr-plugin`) → two Zarr stores:
 | Store | Points | Forcing | Slots (×5: flat + 38° N/E/S/W) |
 |---|---|---|---|
 | `ca2526_sites.zarr` | 9 stations (`stations/sites.csv`) | nearest HRDPS cell, TA/RH lapse-corrected to station elevation | 45 |
-| `ca2526_glacier.zarr` | every HRDPS cell of the GLACIER subregion within 5 km of Hwy 1, Rogers Pass (`stations/glacier_cells.csv`, ~65 cells) | the cell itself, uncorrected, at HRDPS DEM elevation | 5 × cells |
+| `ca2526_glacier.zarr` | every HRDPS cell of the GLACIER subregion within 5 km of Hwy 1, Rogers Pass (`stations/glacier_cells.csv`, 66 cells, 1255–2337 m) | the cell itself, uncorrected, at HRDPS DEM elevation | 330 |
 
 Season 2025-09-01T00 → 2026-05-31T18 UTC; profiles and timeseries every 6 h (1092 steps). Simulations start with no snow and no soil at 2025-09-01T06 (`SIM_START`; slot 0 stays empty, because precipitation accumulation needs forcing before the first step).
 Physics: the 2025-26 ops `master.ini` (copied verbatim to `snowpack/master_ops2526.ini`); only output keys are overridden in `snowpack/run_snowpack.sh`.
