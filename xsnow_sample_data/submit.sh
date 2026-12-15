@@ -1,13 +1,14 @@
 #!/bin/bash
 # One entry point for every step. Run from a Fir login node:
 #
+#   ./submit.sh cells              # stations/glacier_cells.csv from the HRDPS DEM (login node)
 #   ./submit.sh smet-test          # 3 days of GRIB -> $WORK/test/smet (check dz, units, QC)
 #   ./submit.sh smet               # full season SMET for all sets           (Slurm)
 #   ./submit.sh sno                # initial .sno files (login node, seconds)
 #   ./submit.sh snowpack-test      # 2 sites, Sep 1 - Oct 15, own store       (Slurm)
 #   ./submit.sh snowpack-glacier-test  # 2 glacier cells, Sep 1 - Oct 15, own store (Slurm)
 #   ./submit.sh snowpack-sites     # 9 sites x 5 slopes -> ca2526_sites.zarr  (Slurm)
-#   ./submit.sh snowpack-glacier   # 153 cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
+#   ./submit.sh snowpack-glacier   # Hwy 1 corridor cells x 5 slopes -> ca2526_glacier.zarr (Slurm)
 #   ./submit.sh snowpack-rerun SET ID [ID ...]  # re-run stations into an existing store (Slurm)
 #   ./submit.sh xsnow-convert SET  # raw store -> fixed view -> native xsnow store (Slurm)
 #   ./submit.sh sample NAME        # named public sample (.nc) from a native store (Slurm)
@@ -28,6 +29,10 @@ sb() {   # name time mem cpus script [extra exports]
 }
 
 case "${1:-}" in
+    cells)
+        load_py
+        python "$SAMPLE_DIR/stations/make_glacier_cells.py" --dem "$DEM_FILE" \
+            --out "$SAMPLE_DIR/stations/glacier_cells.csv" ;;
     smet-test)
         sb smet_test 0:30:00 16G 4 "$SAMPLE_DIR/smet/run_smet.sh" "WORK=$WORK/test,MAX_DAYS=3" ;;
     smet)
@@ -66,5 +71,5 @@ case "${1:-}" in
         done
         ls -t "$LOG_DIR" 2>/dev/null | head ;;
     *)
-        sed -n '2,17p' "$0"; exit 1 ;;
+        sed -n '2,18p' "$0"; exit 1 ;;
 esac

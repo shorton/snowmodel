@@ -63,9 +63,8 @@ nivix --file ~/data/xsnow_sample_2526/samples/canada_gridded.nc --no-browser --p
 - Edit the notebook without saving outputs (or clear them) before committing.
 - For a full native store on the laptop, put it in the WSL file system, not under `/mnt/c`: xsnow and nivix read many small chunk files.
 
-## Known store issues (Dec 2026 glacier run)
+## Known store issues
 
-- **The store has 158 cells, the csv 153.** GLACIER_081, 150 and 156–158 were dropped from the csv after the run. `convert_store.py` lists them as not in the csv, and `export_subset.py --csv` leaves them out of every sample.
 - **Slot 0 is empty.** Time slot 0 (2025-09-01T00) has no data and xsnow drops it, so data starts at 2025-09-01T06.
 
 Plugin and xsnow issues: `../DEVELOPER_NOTES.md`.

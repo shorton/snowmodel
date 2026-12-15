@@ -6,12 +6,11 @@ set -uo pipefail
 source "$SAMPLE_DIR/config.sh"
 : "${SAMPLE:?SAMPLE=<preset name>}"
 
-# Only the station ids of the set's csv are kept (--csv): the Dec 2026 glacier store still has
-# 5 cells dropped from glacier_cells.csv afterwards.
+# Only the station ids of the set's csv are kept (--csv).
 PICK_DAY=
 case "$SAMPLE" in
     canada_gridded)
-        # GLACIER subregion, every cell and slope, at 00 UTC on the Dec-Mar day with the
+        # Rogers Pass corridor (glacier_cells.csv), every cell and slope, at 00 UTC on the Dec-Mar day with the
         # largest spread in 24 h new snow across cells and slopes (rank_days.py)
         SET=glacier
         PICK_DAY=1
